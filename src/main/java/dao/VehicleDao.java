@@ -1,8 +1,6 @@
 package dao;
 
-import entity.Driver;
 import entity.Vehicle;
-
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;

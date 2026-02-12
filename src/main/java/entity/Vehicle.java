@@ -1,5 +1,6 @@
 package entity;
 
+import entity.enums.VehicleType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Enumerated;

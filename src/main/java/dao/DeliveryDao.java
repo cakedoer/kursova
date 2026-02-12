@@ -1,7 +1,6 @@
 package dao;
 
 import entity.Delivery;
-import entity.Driver;
 import java.util.Optional;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
@@ -15,11 +14,12 @@ public class DeliveryDao {
 
   public Delivery save(Delivery delivery) {
     Transaction transaction = null;
+    Delivery managedDelivery = null;
 
     try (Session session = HibernateUtil.getSessionFactory().openSession() ) {
 
       transaction = session.beginTransaction();
-      session.merge(delivery);
+      managedDelivery = session.merge(delivery);
       transaction.commit();
 
     } catch (Exception e) {
@@ -32,15 +32,16 @@ public class DeliveryDao {
       return null;
     }
 
-    return delivery;
+    return managedDelivery;
   }
 
   public Optional<Delivery> findById(Long id) {
     try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-      return Optional.of(session.find(Delivery.class, id));
+      var result = session.find(Delivery.class, id);
+      return Optional.ofNullable(result);
     } catch (Exception e) {
       log.error("Error while finding driver by id {}: {}", id, e.getMessage());
-      return Optional.empty();
+      throw new RuntimeException(e);
     }
   }
 
@@ -58,6 +59,8 @@ public class DeliveryDao {
       if (transaction != null) {
         transaction.rollback();
       }
+
+      throw new RuntimeException(e);
     }
   }
 

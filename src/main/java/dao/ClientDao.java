@@ -1,14 +1,15 @@
 package dao;
 
-import entity.Cargo;
 import entity.Client;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Optional;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import util.HibernateUtil;
-
-import java.util.Optional;
 
 public class ClientDao {
 
@@ -36,11 +37,21 @@ public class ClientDao {
     return client;
   }
 
+  public List<Client> findAll() {
+    try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+      return session.createQuery("FROM Client", Client.class).getResultList();
+    } catch (Exception e) {
+      log.error("Error while retrieving all clients: {}", e.getMessage());
+      return Collections.emptyList();
+    }
+  }
+
+
   public Optional<Client>findById(Long id) {
     try (Session session = HibernateUtil.getSessionFactory().openSession()) {
-      return Optional.of(session.find(Client.class, id));
+      return Optional.ofNullable(session.find(Client.class, id));
     } catch (Exception e) {
-      log.error("Error while finding cargo by id {}: {}", id, e.getMessage());
+      log.error("Error while finding client by id {}: {}", id, e.getMessage());
       return Optional.empty();
     }
   }

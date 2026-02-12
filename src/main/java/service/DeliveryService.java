@@ -6,17 +6,26 @@ import dao.CompanyDao;
 import dao.DeliveryDao;
 import dao.DriverDao;
 import dao.VehicleDao;
-import dto.DeliveryCreateDto;
+import dto.DeliveryCreateRequest;
+import dto.UpdateDeliveryStatusRequest;
 import entity.Cargo;
+import entity.Client;
+import entity.Company;
 import entity.Delivery;
 import entity.Driver;
 import entity.DriverLicense;
 import entity.Vehicle;
-
+import entity.enums.DeliveryPaymentStatus;
+import entity.enums.DeliveryStatus;
+import exceptions.BusinessError;
+import exceptions.MissingEntityException;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import exceptions.NoEligibleDriverException;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -31,42 +40,76 @@ public class DeliveryService {
   private final VehicleDao vehicleDao;
   private final CargoDao cargoDao;
 
-  public Delivery createDelivery(DeliveryCreateDto deliveryDto) {
+  public Delivery createDelivery(DeliveryCreateRequest deliveryRequest) {
     Delivery delivery = new Delivery();
-    delivery.setCargo(deliveryDto.cargo());
+    delivery.setCargo(deliveryRequest.cargo());
 
     delivery.setClient(
         clientDao
-            .findById(deliveryDto.clientId())
-            .orElseThrow(() -> new RuntimeException("Client not found")));
+            .findById(deliveryRequest.clientId())
+            .orElseThrow(() -> new MissingEntityException(deliveryRequest.clientId(), Client.class)));
 
     delivery.setCompany(
         companyDao
-            .findById(deliveryDto.companyId())
-            .orElseThrow(() -> new RuntimeException("Client not found")));
-
-    // todo change, quick fix for detached entity
-    delivery.setCargo(
-        cargoDao.findById(deliveryDto.cargo().getId()).orElseThrow(() -> new RuntimeException("Cargo not found")));
+            .findById(deliveryRequest.companyId())
+            .orElseThrow(() -> new MissingEntityException(deliveryRequest.companyId(), Company.class)));
 
     var driverVehicleCombo = getEligibleDriverTruckCombo(delivery);
 
     delivery.setDriver(driverVehicleCombo.getDriver());
     delivery.setVehicle(driverVehicleCombo.getVehicle());
 
-    deliveryDao.save(delivery);
+    delivery.setCreateDate(Instant.now());
+    delivery.setPickupDate(Instant.now().plus(3, ChronoUnit.DAYS));
+    delivery.setStatus(DeliveryStatus.CREATED);
+
+    delivery.getCargo().setId(null);
+    var delivery2 = deliveryDao.save(delivery);
 
     log.info("!!!!!!!!!!!!!!!!!!!Delivery created!!!!!!!!!!!!!!");
-    return delivery;
+    return delivery2;
   }
 
-  public DriverTruckTuple getEligibleDriverTruckCombo(Delivery delivery) {
+  // Represents data coming from outside the system e.g. deserialization
+  public UpdateDeliveryStatusRequest acceptDelivery(Long id, Instant start, Instant end, Double price) {
+    return updateDeliveryStatus(new UpdateDeliveryStatusRequest(id, DeliveryStatus.ACCEPTED, start, end, price));
+  }
+
+  private UpdateDeliveryStatusRequest updateDeliveryStatus(UpdateDeliveryStatusRequest request) {
+
+    var delivery =
+        deliveryDao.findById(request.deliveryId()).orElseThrow(
+                () -> new MissingEntityException(request.deliveryId(), request.getClass()));
+
+
+    delivery.setStatus(request.status());
+
+    if ( request.status().equals(DeliveryStatus.ACCEPTED)) {
+      delivery.setPickupDate(request.pickup());
+      delivery.setEndDate(request.arrival());
+      delivery.setPrice(request.price());
+      delivery.setPaymentStatus(DeliveryPaymentStatus.PENDING);
+    }
+
+    deliveryDao.update(delivery);
+
+    log.info("Delivery status updated successfully");
+    return request;
+  }
+
+
+  private DriverTruckTuple getEligibleDriverTruckCombo(Delivery delivery) {
     log.info("Delivery for company {}", delivery.getCompany().getId());
 
     Cargo cargo = delivery.getCargo();
 
     List<Driver> allCompanyDrivers = driverDao.findByCompanyId(delivery.getCompany().getId());
-    log.info("Company ALL drivers {}", allCompanyDrivers.size());
+
+    if (allCompanyDrivers == null || allCompanyDrivers.isEmpty()) {
+      throw new BusinessError("No drivers!");
+    }
+
+    log.debug("Company ALL drivers {}", allCompanyDrivers.size());
 
     List<Driver> eligibleDrivers =
         allCompanyDrivers.stream()
@@ -92,7 +135,7 @@ public class DeliveryService {
     }
 
     if (possibleCombinations.isEmpty()) {
-      throw new RuntimeException("This company can not pick up the delivery");
+      throw new NoEligibleDriverException("This company can not pick up the delivery");
     }
 
     // Theoretically sort
@@ -118,7 +161,7 @@ public class DeliveryService {
 
   private boolean isVehicleAllowedForDriver(Vehicle vehicle, DriverLicense driverLicense ) {
 
-    // TODO
+    // TODO :)
 
     return true;
   }

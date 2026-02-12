@@ -25,4 +25,6 @@ public class Driver {
 
   @ManyToOne
   private Company company;
+
+  private Double wage;
 }

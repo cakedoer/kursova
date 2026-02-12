@@ -1,7 +1,9 @@
 package dao;
 
 import entity.Cargo;
-import entity.Driver;
+
+import java.util.Collections;
+import java.util.List;
 import java.util.Optional;
 import org.hibernate.Session;
 import org.hibernate.Transaction;
@@ -33,6 +35,15 @@ public class CargoDao {
     }
 
     return cargo;
+  }
+
+  public List<Cargo> findAll() {
+    try (Session session = HibernateUtil.getSessionFactory().openSession()) {
+      return session.createQuery("FROM Cargo", Cargo.class).getResultList();
+    } catch (Exception e) {
+      log.error("Error while retrieving all cargo: {}", e.getMessage());
+      return Collections.emptyList();
+    }
   }
 
   public Optional<Cargo> findById(Long id) {

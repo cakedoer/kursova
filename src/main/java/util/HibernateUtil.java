@@ -29,6 +29,7 @@ public class HibernateUtil {
 
     settings.put("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
     settings.put("hibernate.hbm2ddl.auto", "update");
+
     settings.put("hibernate.show_sql", true);
     settings.put("hibernate.format_sql", true);
 

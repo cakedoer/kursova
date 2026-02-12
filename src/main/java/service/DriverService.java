@@ -1,7 +1,8 @@
 package service;
 
 import dao.DriverDao;
-import dto.DriverCreateDto;
+import dto.DriverCreateRequest;
+import dto.DriverCreateResponse;
 import entity.Company;
 import entity.Driver;
 import entity.DriverLicense;
@@ -16,14 +17,15 @@ public class DriverService {
     driverDao = dao;
   }
 
-  public Driver createDriver(DriverCreateDto driverCreateDto) {
+  public DriverCreateResponse createDriver(DriverCreateRequest driverCreateRequest) {
     Driver driver = new Driver();
-    driver.setCompany(Company.referenceFromId(driverCreateDto.companyId()));
-    driver.setName(driverCreateDto.name());
+    driver.setCompany(Company.referenceFromId(driverCreateRequest.companyId()));
+    driver.setName(driverCreateRequest.name());
 
     driverDao.save(driver);
-    log.info("Driver created {}", driverCreateDto.name());
-    return driver;
+
+    log.info("Driver created {}", driverCreateRequest.name());
+    return new DriverCreateResponse(driver.getId(), driver.getName());
   }
 
   public void setDriverLicense(Long driverId, DriverLicense driverLicense) {
